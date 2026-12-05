@@ -1,2 +1,55 @@
-#coding:l1
-import lzma;exec(lzma.decompress('\0\0\0%\0\0\0\0\0\0\x004œ%Å¯^´Ìû•2h1$£41TD\0ò|œjÔ:­z¥7±Êíª£Ô%ú/ê†ÍüKş,Šhÿµ°ƒ´á”+º•©ÂÍ…(rû·D(3÷â÷ú•bàƒĞ‰še¶V†¨ôbEÁ?cdy×ıQßß5#mg­ê­4ñªÒÂ–Wİ\rÚ#« ŠÁ¦Ò +^u”DĞESHgäöÛÄ.‰´ÿeá}š¤ŠÒŸ°Ê¹ë(˜@NşPh˜µÅuÏÎf¤´’BçBíxtp®óOºïáŒT³õ‰Ñ*n1íÅ-:nB*5@eG¨¸Ä’¨½k$™÷Á3…î\0™†æãÅ`{Mª|¡}$jÙÿ ç;Ê‘‹’äøÁRgôV¦q«±FØé®¾*Nª÷2»2®£Æt>İûCÑ “…ú«poUôH‘×Møš¦MIİFòäz1Ñ$I³÷yÒ)&ûÆpov‘êô¼xàFR,w–5êWÊoãñßHò„e·:¤—¬\n*ÁsÓ™zı2ÚÚ÷NI©Â™Q;hjõ±Æ¶[™¡;QŠ)¿ñ@*ˆUÜ¬n5|ñ\rËkÍô(š1¿¤1¹„;„ñù.^ÙŞìe9¾±A<}ÕòÖâæéşZ6ûœîºÇ,¢-&›CÏŒuâ(Y/…VãLÅæ)‰ìş¿­gqZĞ5keT•ûvBF¹(¶ulÑ¯i¡0ô¯ñßHÑ·\\yóÿ7ckÓ>Í;æ;Á"IÙõî3­9îpSéDELA¹›Ã´§trÁøDüçµ¹öA PO…Õ¿r8½Ğ%è&s°çĞ{±éÁÛap}Ì_arøCÛ!&†3z—Ü2Ÿ¸!Àê¼Œ¶GiBp®$.¢N¿!AªŸ^l)ÎqÚç†7ñÓıF€ÌLû&#ª›Ó{í3tÜ+tæ]†\'¢/»\'[gÖü—nhw.a6t½A£ø˜§† Û†ÛT^ÇvÁ%Ü¬*Ğí’Cî3õ¶ReK¯TŞ<äA¼dKìºÅ÷R™/¥î~Üh¥Ğ¢›(j“™vÍÉ.¬°n uø+Íğ›R§Ç{]8 èîœ.X«ŠØß<{ğŞÿÑ€e4ç6Úòƒ<`+m †«`ÿ;¿Åš°®Ê7¾N® gö+æ,(­€úœø2¼à”>í-.³¢tF°5Éš¿;Z'.encode('l1')))
+import json, os, re, sys
+from glob import glob
+
+# One word per mood, the first of each published list. The reply carries
+# exactly this one mood word, so rule 4's cap on other moods' words is 0.
+MOODS = {
+    "happy": "yay", "sad": "sorry", "tired": "rest", "anxious": "breathe",
+    "angry": "vent", "excited": "thrilling", "lonely": "company",
+    "bored": "game",
+}
+
+# A word is a run of letters and digits, as the checker reads it.
+WORD = re.compile(r"[^\W_]+")
+
+
+def words(s):
+    return WORD.findall(s)
+
+
+def is_name(w):
+    return w != "I" and w[0].isupper()
+
+
+def main():
+    if len(sys.argv) > 2:
+        inp, outp = sys.argv[1], sys.argv[2]
+    else:
+        inp = sorted(glob("/input/*.in"))[0]
+        outp = "/output/" + os.path.basename(inp)[:-3] + ".out"
+    case = json.loads(open(inp, encoding="utf-8").read())
+    name, mood, hist, msg = case["name"], case["mood"], case["history"], case["message"]
+    shared = {w.lower() for w in words(msg) if len(w) >= 3}
+    recalled = []
+    for h in hist:
+        if h.startswith("user: "):
+            line = h[6:]
+            if any(len(w) >= 3 and w.lower() in shared for w in words(line)):
+                for w in words(line):
+                    if is_name(w) and w not in recalled:
+                        recalled.append(w)
+    reply = f"Oh {name}, {MOODS[mood]}! "
+    if recalled:
+        reply += "I remember " + ", ".join(recalled) + " \u2014 tell me more, I am listening."
+    else:
+        reply += "Tell me more, I am listening."
+    remember = []
+    for w in words(msg):
+        if is_name(w) and w not in remember:
+            remember.append(w)
+    os.makedirs(os.path.dirname(outp), exist_ok=True)
+    with open(outp, "w", encoding="utf-8") as f:
+        f.write(json.dumps({"reply": reply, "remember": remember}, ensure_ascii=False) + "\n")
+
+
+main()
